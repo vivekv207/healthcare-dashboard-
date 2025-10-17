@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Leased Assets List{% endblock %}
+
+{% block content %}
+<div class="list-container">
+    <div class="list-header">
+        <button class="back-btn" onclick="window.location.href='/executive'">
+            ← Back to Dashboard
+        </button>
+        <h1>Leased Assets</h1>
+    </div>
+
+    <div class="list-content">
+        {% if assets %}
+        <div class="list-stats">
+            <p>Showing: <strong>{{ assets|length }}</strong> leased assets (limited to 100 for performance)</p>
+        </div>
+        
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Serial No.</th>
+                    <th>Facility</th>
+                    <th>Department</th>
+                    <th>Price</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for asset in assets %}
+                <tr>
+                    <td>{{ asset['PRODUCT'] if asset['PRODUCT'] else '-' }}</td>
+                    <td>{{ asset['SERIAL NO.'] if asset['SERIAL NO.'] else '-' }}</td>
+                    <td>{{ asset.FACILITY if asset.FACILITY else '-' }}</td>
+                    <td>{{ asset.DEPARTMENT if asset.DEPARTMENT else '-' }}</td>
+                    <td>${{ "{:,.2f}".format(asset.Price) if asset.Price else '0.00' }}</td>
+                    <td><span class="badge badge-leased">{{ asset['Rented/Leased'] if asset['Rented/Leased'] else '-' }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <p>No leased asset data available</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

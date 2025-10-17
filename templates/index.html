@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block title %}Executive Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <header class="dashboard-header">
+        <h1>Executive Dashboard</h1>
+        <div class="header-info">
+            <span id="current-date"></span>
+        </div>
+    </header>
+
+    <div class="dashboard-main">
+        <!-- Metrics Section -->
+        <div class="metrics-grid" id="metricsContainer">
+            <!-- Metric cards will be loaded here -->
+        </div>
+
+        <!-- Empty State (shown when no data) -->
+        <div class="empty-state" id="emptyState">
+            <div class="empty-state-icon">📊</div>
+            <h2>Ready to Build Your Dashboard</h2>
+            <p>Upload your Excel file to get started. Charts and metrics will be added as you specify.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Action Modal -->
+<div id="actionModal" class="modal">
+    <div class="modal-content">
+        <span class="modal-close" onclick="closeModal()">&times;</span>
+        <h2 id="modalTitle" class="modal-title">Select Action</h2>
+        <p class="modal-description">Choose how you want to view this data:</p>
+        <div class="modal-actions">
+            <button class="modal-btn list-btn" onclick="navigateToList()">
+                <span class="btn-icon">📋</span>
+                <span class="btn-label">View List</span>
+                <span class="btn-description">See detailed table view</span>
+            </button>
+            <button class="modal-btn dashboard-btn" onclick="navigateToDashboard()">
+                <span class="btn-icon">📊</span>
+                <span class="btn-label">View Dashboard</span>
+                <span class="btn-description">See KPIs and charts</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Display current date
+    document.addEventListener('DOMContentLoaded', function() {
+        const dateElement = document.getElementById('current-date');
+        const now = new Date();
+        const options = { 
+            weekday: 'long', 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+        };
+        dateElement.textContent = now.toLocaleDateString('en-US', options);
+        
+        // Load metrics if data exists
+        loadMetrics();
+    });
+    
+    async function loadMetrics() {
+        try {
+            const response = await fetch('/api/executive-metrics');
+            const result = await response.json();
+            
+            if (result.success && result.metrics) {
+                showMetrics(result.metrics);
+            } else {
+                showEmptyState();
+            }
+        } catch (error) {
+            console.error('Error loading metrics:', error);
+            showEmptyState();
+        }
+    }
+    
+    function showMetrics(metrics) {
+        const container = document.getElementById('metricsContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        // Hide empty state
+        emptyState.style.display = 'none';
+        
+        // Clear and show metrics container
+        container.innerHTML = '';
+        container.style.display = 'grid';
+        
+        // Add hospital count card
+        if (metrics.hospital_count !== undefined) {
+            const card = createMetricCard('Hospitals', metrics.hospital_count, 'Total Facilities');
+            container.appendChild(card);
+        }
+        
+        // Add total assets card
+        if (metrics.total_assets !== undefined) {
+            const card = createMetricCard('Assets', metrics.total_assets, 'Total Equipment');
+            container.appendChild(card);
+        }
+        
+        // Add department count card
+        if (metrics.department_count !== undefined) {
+            const card = createMetricCard('Departments', metrics.department_count, 'Owning Departments');
+            container.appendChild(card);
+        }
+        
+        // Add owned assets count card
+        if (metrics.owned_assets_count !== undefined) {
+            const card = createMetricCard('Owned Assets', metrics.owned_assets_count, 'Number of owned assets');
+            container.appendChild(card);
+        }
+        
+        // Add leased assets count card
+        if (metrics.leased_assets_count !== undefined) {
+            const card = createMetricCard('Leased Assets', metrics.leased_assets_count, 'Number of leased assets');
+            container.appendChild(card);
+        }
+        
+        // Add owned asset value card (placeholder)
+        if (metrics.owned_asset_value !== undefined) {
+            const card = createMetricCard('Owned Asset Value', '-', 'To be calculated');
+            container.appendChild(card);
+        }
+    }
+    
+    function showEmptyState() {
+        const container = document.getElementById('metricsContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        container.style.display = 'none';
+        emptyState.style.display = 'flex';
+    }
+    
+    function createMetricCard(title, value, label) {
+        const card = document.createElement('div');
+        card.className = 'metric-card clickable-card';
+        
+        // Format large numbers with commas
+        const formattedValue = typeof value === 'number' ? value.toLocaleString() : value;
+        
+        card.onclick = function() {
+            showActionModal(title);
+        };
+        
+        card.innerHTML = `
+            <h3>${title}</h3>
+            <p class="metric-value">${formattedValue}</p>
+            <span class="metric-label">${label}</span>
+            <span class="card-icon">→</span>
+        `;
+        return card;
+    }
+    
+    function showActionModal(cardTitle) {
+        const modal = document.getElementById('actionModal');
+        const modalTitle = document.getElementById('modalTitle');
+        
+        modalTitle.textContent = cardTitle;
+        modal.style.display = 'flex';
+        
+        // Store the card title for button actions
+        modal.setAttribute('data-card', cardTitle);
+    }
+    
+    function closeModal() {
+        const modal = document.getElementById('actionModal');
+        modal.style.display = 'none';
+    }
+    
+    function navigateToList() {
+        const modal = document.getElementById('actionModal');
+        const cardTitle = modal.getAttribute('data-card');
+        
+        let listUrl = '';
+        if (cardTitle === 'Hospitals') {
+            listUrl = '/hospitals-list';
+        } else if (cardTitle === 'Assets') {
+            listUrl = '/assets-list';
+        } else if (cardTitle === 'Departments') {
+            listUrl = '/departments-list';
+        } else if (cardTitle === 'Owned Assets') {
+            listUrl = '/owned-assets-list';
+        } else if (cardTitle === 'Leased Assets') {
+            listUrl = '/leased-assets-list';
+        } else if (cardTitle === 'Owned Asset Value') {
+            listUrl = '/owned-assets-list';
+        }
+        
+        if (listUrl) {
+            window.location.href = listUrl;
+        }
+    }
+    
+    function navigateToDashboard() {
+        const modal = document.getElementById('actionModal');
+        const cardTitle = modal.getAttribute('data-card');
+        
+        let dashboardUrl = '';
+        if (cardTitle === 'Hospitals') {
+            dashboardUrl = '/hospitals-dashboard';
+        } else if (cardTitle === 'Assets') {
+            dashboardUrl = '/assets-dashboard';
+        } else if (cardTitle === 'Departments') {
+            dashboardUrl = '/departments-dashboard';
+        } else if (cardTitle === 'Owned Assets') {
+            dashboardUrl = '/owned-assets-dashboard';
+        } else if (cardTitle === 'Leased Assets') {
+            dashboardUrl = '/leased-assets-dashboard';
+        } else if (cardTitle === 'Owned Asset Value') {
+            dashboardUrl = '/owned-assets-dashboard';
+        }
+        
+        if (dashboardUrl) {
+            window.location.href = dashboardUrl;
+        }
+    }
+    
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+        const modal = document.getElementById('actionModal');
+        if (event.target === modal) {
+            closeModal();
+        }
+    }
+</script>
+{% endblock %}
+

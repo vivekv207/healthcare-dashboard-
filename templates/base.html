@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dashboard{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="layout-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>📊 Dashboard</h2>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <a href="{{ url_for('executive_dashboard') }}" class="nav-item {% if request.endpoint == 'executive_dashboard' %}active{% endif %}">
+                    <span class="nav-icon">📈</span>
+                    <span class="nav-text">Executive Dashboard</span>
+                </a>
+                
+                <a href="{{ url_for('operational_dashboard') }}" class="nav-item {% if request.endpoint == 'operational_dashboard' %}active{% endif %}">
+                    <span class="nav-icon">⚙️</span>
+                    <span class="nav-text">Operational Dashboard</span>
+                </a>
+            </nav>
+            
+            <!-- Upload Section in Sidebar -->
+            <div class="sidebar-upload">
+                <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                    📤 Upload Excel
+                </button>
+                <input type="file" id="fileInput" accept=".xlsx,.xls" style="display: none;" onchange="handleFileUpload(event)">
+                <div id="uploadStatus" class="upload-status"></div>
+                {% if data_info %}
+                <div class="data-info">
+                    <small>Last upload: {{ data_info.upload_date }}</small>
+                    <small>Records: {{ data_info.row_count }}</small>
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="sidebar-footer">
+                <p>&copy; 2025 Dashboard</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/upload.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+

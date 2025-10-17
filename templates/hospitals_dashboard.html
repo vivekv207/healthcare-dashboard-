@@ -1,0 +1,757 @@
+{% extends "base.html" %}
+
+{% block title %}Hospitals Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="list-header">
+        <a href="{{ url_for('executive_dashboard') }}" class="back-btn">← Back to Executive Dashboard</a>
+        <h1>Hospitals Dashboard</h1>
+    </div>
+
+    <div class="dashboard-main">
+        <!-- Hospital Selector with Battery Bar -->
+        <div style="display: flex; align-items: center; gap: 30px; margin-bottom: 30px;">
+            <div class="hospital-selector" style="flex: 0 0 auto;">
+                <label for="hospitalDropdown" class="selector-label">Select Hospital:</label>
+                <select id="hospitalDropdown" class="hospital-dropdown">
+                    <option value="">-- Select a Hospital --</option>
+                </select>
+            </div>
+            
+            <!-- Asset Battery Bar -->
+            <div id="assetBatteryContainer" class="asset-battery-container" style="display: none; flex: 1;">
+                <div class="battery-header">
+                    <span class="battery-title">Asset Overview</span>
+                    <span class="battery-total" id="batteryTotal">0 Total Assets</span>
+                </div>
+                <div class="battery-bar-wrapper">
+                    <div class="battery-bar">
+                        <div class="battery-segment battery-owned" id="batteryOwned" style="width: 0%;" data-tooltip="Owned Assets">
+                            <span class="battery-label"></span>
+                        </div>
+                        <div class="battery-segment battery-leased" id="batteryLeased" style="width: 0%;" data-tooltip="Leased Assets">
+                            <span class="battery-label"></span>
+                        </div>
+                        <div class="battery-segment battery-repair" id="batteryRepair" style="width: 0%;" data-tooltip="In Repair">
+                            <span class="battery-label"></span>
+                        </div>
+                        <div class="battery-segment battery-pm" id="batteryPM" style="width: 0%;" data-tooltip="PM Due">
+                            <span class="battery-label"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="battery-legend">
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #10b981;"></span>
+                        <span class="legend-text">Owned: <strong id="legendOwned">0</strong></span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #f59e0b;"></span>
+                        <span class="legend-text">Leased: <strong id="legendLeased">0</strong></span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #ef4444;"></span>
+                        <span class="legend-text">In Repair: <strong id="legendRepair">0</strong></span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: #8b5cf6;"></span>
+                        <span class="legend-text">PM Due: <strong id="legendPM">0</strong></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPIs Grid -->
+        <div class="metrics-grid" id="hospitalKPIs" style="display: none;">
+            <!-- KPI cards will be dynamically loaded here -->
+        </div>
+        
+        <!-- Charts Section (Side by Side) -->
+        <div id="chartsSection" style="display: none; margin-top: 30px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                
+                <!-- Zone Chart -->
+                <div class="chart-card" id="zoneChartCard" style="display: none;">
+                    <div class="chart-header">
+                        <h3 style="font-size: 1.1rem;">Assets Distribution by Zone</h3>
+                        <span class="chart-subtitle" id="zoneChartSubtitle">Loading...</span>
+                    </div>
+                    <div class="chart-container" style="max-height: 300px;">
+                        <canvas id="zoneDistributionChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Repair Status Chart -->
+                <div class="chart-card" id="repairStatusCard" style="display: none;">
+                    <div class="chart-header">
+                        <h3 style="font-size: 1.1rem;">Asset Repair Status Tracker</h3>
+                        <span class="chart-subtitle" id="repairStatusSubtitle">Loading...</span>
+                    </div>
+                    <div class="chart-container" style="max-height: 300px;">
+                        <canvas id="repairStatusChart"></canvas>
+                    </div>
+                </div>
+                
+            </div>
+            
+            <!-- Repair Status Summary Below Charts -->
+            <div class="chart-card" id="repairSummaryCard" style="display: none; margin-top: 20px;">
+                <div class="chart-header">
+                    <h3 style="font-size: 1.1rem;">Utilization Summary</h3>
+                </div>
+                <div id="repairStatusSummary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; padding: 10px;">
+                    <!-- Summary will be loaded here -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Lease Expiry Tracker Section -->
+        <div class="chart-card" id="leaseExpirySection" style="display: none; margin-top: 30px;">
+            <div class="chart-header">
+                <h3 style="font-size: 1.2rem;">📋 Lease Expiry Tracker</h3>
+                <span class="chart-subtitle" id="leaseExpirySubtitle">Track leased assets expiring soon</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 20px;">
+                <!-- 0-30 Days -->
+                <div class="lease-expiry-card lease-critical" onclick="showLeaseAssets('30')">
+                    <div class="expiry-period">0-30 Days</div>
+                    <div class="expiry-count" id="expiry30Count">0</div>
+                    <div class="expiry-label">Assets Expiring Soon</div>
+                    <div class="expiry-status">⚠️ Critical</div>
+                </div>
+                
+                <!-- 31-60 Days -->
+                <div class="lease-expiry-card lease-warning" onclick="showLeaseAssets('60')">
+                    <div class="expiry-period">31-60 Days</div>
+                    <div class="expiry-count" id="expiry60Count">0</div>
+                    <div class="expiry-label">Assets Expiring Soon</div>
+                    <div class="expiry-status">⚠️ Warning</div>
+                </div>
+                
+                <!-- 61-90 Days -->
+                <div class="lease-expiry-card lease-info" onclick="showLeaseAssets('90')">
+                    <div class="expiry-period">61-90 Days</div>
+                    <div class="expiry-count" id="expiry90Count">0</div>
+                    <div class="expiry-label">Assets Expiring Soon</div>
+                    <div class="expiry-status">ℹ️ Info</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Lease Assets Modal -->
+        <div id="leaseAssetsModal" class="lease-modal" style="display: none;">
+            <div class="lease-modal-content">
+                <div class="lease-modal-header">
+                    <h3 id="leaseModalTitle">Assets Expiring Soon</h3>
+                    <button class="lease-modal-close" onclick="closeLeaseModal()">&times;</button>
+                </div>
+                <div class="lease-modal-body" id="leaseModalBody">
+                    <!-- Asset list will be loaded here -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Empty State (shown when no hospital is selected) -->
+        <div class="empty-state" id="emptyState" style="display: flex;">
+            <div class="empty-state-icon">🏥</div>
+            <h2>Select a Hospital</h2>
+            <p>Choose a hospital from the dropdown above to view its KPIs and metrics.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentHospital = null;
+    let zoneChart = null;
+    let repairStatusChart = null;
+    let leaseExpiryData = null;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        loadHospitalsDropdown();
+        
+        // Add event listener for dropdown change
+        document.getElementById('hospitalDropdown').addEventListener('change', function() {
+            const selectedHospital = this.value;
+            if (selectedHospital) {
+                currentHospital = selectedHospital;
+                loadHospitalKPIs(selectedHospital);
+                loadZoneChart(selectedHospital);
+                loadRepairStatusChart(selectedHospital);
+                loadLeaseExpiryData(selectedHospital);
+                loadAssetBattery(selectedHospital);
+            } else {
+                showEmptyState();
+            }
+        });
+    });
+    
+    async function loadHospitalsDropdown() {
+        try {
+            const response = await fetch('/api/hospitals-dashboard/hospitals-list');
+            const result = await response.json();
+            
+            if (result.success && result.hospitals && result.hospitals.length > 0) {
+                const dropdown = document.getElementById('hospitalDropdown');
+                
+                result.hospitals.forEach(hospital => {
+                    const option = document.createElement('option');
+                    option.value = hospital;
+                    option.textContent = hospital;
+                    dropdown.appendChild(option);
+                });
+            }
+        } catch (error) {
+            console.error('Error loading hospitals:', error);
+        }
+    }
+    
+    async function loadHospitalKPIs(hospitalName) {
+        try {
+            const response = await fetch(`/api/hospitals-dashboard/hospital-kpis/${encodeURIComponent(hospitalName)}`);
+            const result = await response.json();
+            
+            if (result.success && result.kpis) {
+                displayKPIs(result.kpis);
+            } else {
+                showEmptyState();
+            }
+        } catch (error) {
+            console.error('Error loading hospital KPIs:', error);
+            showEmptyState();
+        }
+    }
+    
+    function displayKPIs(kpis) {
+        const container = document.getElementById('hospitalKPIs');
+        const emptyState = document.getElementById('emptyState');
+        
+        // Hide empty state and show KPIs
+        emptyState.style.display = 'none';
+        container.style.display = 'grid';
+        container.innerHTML = '';
+        
+        // Create KPI cards
+        const kpiCards = [
+            {
+                title: 'Total Assets',
+                value: kpis.total_assets.toLocaleString(),
+                label: 'Count of all assets',
+                icon: '📦'
+            },
+            {
+                title: 'PM Due',
+                value: kpis.pm_due_count.toLocaleString(),
+                label: 'Assets due for maintenance',
+                icon: '🔧'
+            },
+            {
+                title: 'Owned Assets',
+                value: kpis.owned_assets_percentage.toFixed(2) + '%',
+                label: '% of total assets owned',
+                icon: '✅'
+            },
+            {
+                title: 'Leased Assets',
+                value: kpis.leased_assets_percentage.toFixed(2) + '%',
+                label: '% of total assets leased',
+                icon: '📄'
+            },
+            {
+                title: 'Average Asset Value',
+                value: '$' + kpis.average_asset_value.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}),
+                label: 'Average price per asset',
+                icon: '💵'
+            },
+            {
+                title: 'Total Asset Value',
+                value: '$' + (kpis.total_asset_value / 1000000).toFixed(2) + 'M',
+                label: 'Total capital tied up (millions)',
+                icon: '💰'
+            },
+            {
+                title: 'Departments Covered',
+                value: kpis.departments_covered.toLocaleString(),
+                label: 'Unique departments',
+                icon: '🏢'
+            },
+            {
+                title: 'Zones',
+                value: kpis.zones_count.toLocaleString(),
+                label: 'Number of zones',
+                icon: '📍'
+            }
+        ];
+        
+        kpiCards.forEach(kpi => {
+            const card = createKPICard(kpi);
+            container.appendChild(card);
+        });
+    }
+    
+    function createKPICard(kpi) {
+        const card = document.createElement('div');
+        card.className = 'metric-card hospital-kpi-card';
+        
+        card.innerHTML = `
+            <div class="kpi-icon">${kpi.icon}</div>
+            <h3>${kpi.title}</h3>
+            <p class="metric-value">${kpi.value}</p>
+            <span class="metric-label">${kpi.label}</span>
+        `;
+        return card;
+    }
+    
+    function showEmptyState() {
+        const container = document.getElementById('hospitalKPIs');
+        const emptyState = document.getElementById('emptyState');
+        const chartsSection = document.getElementById('chartsSection');
+        const leaseExpirySection = document.getElementById('leaseExpirySection');
+        const batteryContainer = document.getElementById('assetBatteryContainer');
+        
+        container.style.display = 'none';
+        chartsSection.style.display = 'none';
+        leaseExpirySection.style.display = 'none';
+        batteryContainer.style.display = 'none';
+        emptyState.style.display = 'flex';
+        
+        // Destroy charts if they exist
+        if (zoneChart) {
+            zoneChart.destroy();
+            zoneChart = null;
+        }
+        if (repairStatusChart) {
+            repairStatusChart.destroy();
+            repairStatusChart = null;
+        }
+    }
+    
+    async function loadZoneChart(hospitalName) {
+        try {
+            const response = await fetch(`/api/hospitals-dashboard/hospital-zones/${encodeURIComponent(hospitalName)}`);
+            const result = await response.json();
+            
+            if (result.success && result.data.labels && result.data.labels.length > 0) {
+                displayZoneChart(result.data);
+            } else {
+                // Hide zone chart if no data
+                document.getElementById('zoneChartCard').style.display = 'none';
+            }
+        } catch (error) {
+            console.error('Error loading zone chart:', error);
+            document.getElementById('zoneChartCard').style.display = 'none';
+        }
+    }
+    
+    function displayZoneChart(data) {
+        const chartsSection = document.getElementById('chartsSection');
+        const zoneChartCard = document.getElementById('zoneChartCard');
+        const subtitle = document.getElementById('zoneChartSubtitle');
+        const ctx = document.getElementById('zoneDistributionChart').getContext('2d');
+        
+        // Show the charts section and this card
+        chartsSection.style.display = 'block';
+        zoneChartCard.style.display = 'block';
+        
+        // Update subtitle
+        subtitle.textContent = `Total Zones: ${data.total_zones}`;
+        
+        // Destroy existing chart if it exists
+        if (zoneChart) {
+            zoneChart.destroy();
+        }
+        
+        // Create new chart with smaller size
+        zoneChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: 'Assets',
+                    data: data.values,
+                    backgroundColor: '#2563eb',
+                    borderColor: '#1e40af',
+                    borderWidth: 1,
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `Assets: ${context.parsed.y}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1,
+                            font: {
+                                size: 11
+                            }
+                        },
+                        title: {
+                            display: false
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            font: {
+                                size: 10
+                            }
+                        },
+                        title: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    async function loadRepairStatusChart(hospitalName) {
+        try {
+            const response = await fetch(`/api/hospitals-dashboard/repair-status/${encodeURIComponent(hospitalName)}`);
+            const result = await response.json();
+            
+            if (result.success && result.data.labels && result.data.labels.length > 0) {
+                displayRepairStatusChart(result.data);
+            } else {
+                document.getElementById('repairStatusCard').style.display = 'none';
+                document.getElementById('repairSummaryCard').style.display = 'none';
+            }
+        } catch (error) {
+            console.error('Error loading repair status chart:', error);
+            document.getElementById('repairStatusCard').style.display = 'none';
+            document.getElementById('repairSummaryCard').style.display = 'none';
+        }
+    }
+    
+    function displayRepairStatusChart(data) {
+        const chartsSection = document.getElementById('chartsSection');
+        const repairStatusCard = document.getElementById('repairStatusCard');
+        const repairSummaryCard = document.getElementById('repairSummaryCard');
+        const subtitle = document.getElementById('repairStatusSubtitle');
+        const ctx = document.getElementById('repairStatusChart').getContext('2d');
+        const summary = document.getElementById('repairStatusSummary');
+        
+        // Show the charts section and cards
+        chartsSection.style.display = 'block';
+        repairStatusCard.style.display = 'block';
+        repairSummaryCard.style.display = 'block';
+        
+        // Update subtitle
+        const totalAssets = data.values.reduce((a, b) => a + b, 0);
+        subtitle.textContent = `Total: ${totalAssets} assets`;
+        
+        // Destroy existing chart if it exists
+        if (repairStatusChart) {
+            repairStatusChart.destroy();
+        }
+        
+        // Define colors for each status
+        const statusColors = {
+            'In Repair': '#ef4444',
+            'Pending Repair': '#f59e0b',
+            'Maintenance Due': '#eab308',
+            'Under Warranty': '#3b82f6',
+            'Out of Service': '#8b5cf6',
+            'Operational': '#10b981'
+        };
+        
+        const colors = data.labels.map(label => statusColors[label] || '#6b7280');
+        
+        // Create compact doughnut chart
+        repairStatusChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    data: data.values,
+                    backgroundColor: colors,
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 8,
+                            font: {
+                                size: 10
+                            },
+                            boxWidth: 12,
+                            generateLabels: function(chart) {
+                                const data = chart.data;
+                                if (data.labels.length && data.datasets.length) {
+                                    return data.labels.map((label, i) => {
+                                        return {
+                                            text: label,
+                                            fillStyle: data.datasets[0].backgroundColor[i],
+                                            hidden: false,
+                                            index: i
+                                        };
+                                    });
+                                }
+                                return [];
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.parsed || 0;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((value / total) * 100).toFixed(1);
+                                return `${label}: ${value} (${percentage}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Create compact summary
+        const statuses = data.statuses;
+        const summaryHTML = `
+            <!-- Utilization Overview -->
+            <div style="background: #10b98126; padding: 15px; border-radius: 8px; border-left: 4px solid #10b981;">
+                <div style="font-size: 0.85rem; color: #059669; font-weight: 600; margin-bottom: 5px;">✓ Utilized</div>
+                <div style="font-size: 1.5rem; font-weight: bold; color: #047857;">${data.utilized}</div>
+                <div style="font-size: 0.75rem; color: #6b7280;">assets operational</div>
+            </div>
+            
+            <div style="background: #ef444426; padding: 15px; border-radius: 8px; border-left: 4px solid #ef4444;">
+                <div style="font-size: 0.85rem; color: #dc2626; font-weight: 600; margin-bottom: 5px;">✗ Not Utilized</div>
+                <div style="font-size: 1.5rem; font-weight: bold; color: #b91c1c;">${data.not_utilized}</div>
+                <div style="font-size: 0.75rem; color: #6b7280;">assets need attention</div>
+            </div>
+            
+            ${Object.entries(statuses).map(([status, count]) => {
+                const color = statusColors[status] || '#6b7280';
+                const percentage = ((count / totalAssets) * 100).toFixed(1);
+                return `
+                    <div style="background: white; padding: 12px; border-radius: 8px; border-left: 4px solid ${color}; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                            <span style="font-size: 0.85rem; color: #374151; font-weight: 500;">${status}</span>
+                            <span style="font-size: 1.1rem; font-weight: bold; color: #111827;">${count}</span>
+                        </div>
+                        <div style="font-size: 0.7rem; color: #6b7280;">${percentage}% of total</div>
+                    </div>
+                `;
+            }).join('')}
+        `;
+        
+        summary.innerHTML = summaryHTML;
+    }
+    
+    async function loadLeaseExpiryData(hospitalName) {
+        try {
+            const response = await fetch(`/api/hospitals-dashboard/lease-expiry/${encodeURIComponent(hospitalName)}`);
+            const result = await response.json();
+            
+            if (result.success && result.data) {
+                leaseExpiryData = result.data;
+                displayLeaseExpiryData(result.data);
+            } else {
+                document.getElementById('leaseExpirySection').style.display = 'none';
+            }
+        } catch (error) {
+            console.error('Error loading lease expiry data:', error);
+            document.getElementById('leaseExpirySection').style.display = 'none';
+        }
+    }
+    
+    function displayLeaseExpiryData(data) {
+        const section = document.getElementById('leaseExpirySection');
+        const subtitle = document.getElementById('leaseExpirySubtitle');
+        
+        // Show the section
+        section.style.display = 'block';
+        
+        // Update subtitle
+        subtitle.textContent = `Total Leased Assets: ${data.total_leased}`;
+        
+        // Update counts
+        document.getElementById('expiry30Count').textContent = data.expiry_30;
+        document.getElementById('expiry60Count').textContent = data.expiry_60;
+        document.getElementById('expiry90Count').textContent = data.expiry_90;
+    }
+    
+    function showLeaseAssets(period) {
+        if (!leaseExpiryData) return;
+        
+        const modal = document.getElementById('leaseAssetsModal');
+        const modalTitle = document.getElementById('leaseModalTitle');
+        const modalBody = document.getElementById('leaseModalBody');
+        
+        let assets = [];
+        let periodText = '';
+        
+        if (period === '30') {
+            assets = leaseExpiryData.assets_30;
+            periodText = '0-30 Days';
+        } else if (period === '60') {
+            assets = leaseExpiryData.assets_60;
+            periodText = '31-60 Days';
+        } else if (period === '90') {
+            assets = leaseExpiryData.assets_90;
+            periodText = '61-90 Days';
+        }
+        
+        modalTitle.textContent = `Leases Expiring in ${periodText} (${assets.length} assets)`;
+        
+        if (assets.length === 0) {
+            modalBody.innerHTML = '<div style="text-align: center; padding: 40px; color: #6b7280;">No assets expiring in this period.</div>';
+        } else {
+            // Create table
+            let tableHTML = `
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="background: #f3f4f6; border-bottom: 2px solid #e5e7eb;">
+                                <th style="padding: 12px; text-align: left; font-weight: 600; color: #374151;">Asset ID</th>
+                                <th style="padding: 12px; text-align: left; font-weight: 600; color: #374151;">Product</th>
+                                <th style="padding: 12px; text-align: left; font-weight: 600; color: #374151;">Department</th>
+                                <th style="padding: 12px; text-align: left; font-weight: 600; color: #374151;">Zone</th>
+                                <th style="padding: 12px; text-align: left; font-weight: 600; color: #374151;">Expiry Date</th>
+                                <th style="padding: 12px; text-align: center; font-weight: 600; color: #374151;">Days Left</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+            
+            assets.forEach((asset, index) => {
+                const rowBg = index % 2 === 0 ? '#ffffff' : '#f9fafb';
+                const urgencyClass = asset.days_to_expiry <= 7 ? 'style="color: #ef4444; font-weight: bold;"' : 
+                                    asset.days_to_expiry <= 15 ? 'style="color: #f59e0b; font-weight: 600;"' : '';
+                
+                tableHTML += `
+                    <tr style="background: ${rowBg}; border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 12px; color: #1f2937;">${asset.asset_id}</td>
+                        <td style="padding: 12px; color: #4b5563;">${asset.product}</td>
+                        <td style="padding: 12px; color: #4b5563;">${asset.department}</td>
+                        <td style="padding: 12px; color: #4b5563;">${asset.zone}</td>
+                        <td style="padding: 12px; color: #4b5563;">${asset.expiry_date}</td>
+                        <td style="padding: 12px; text-align: center;" ${urgencyClass}>${asset.days_to_expiry}</td>
+                    </tr>
+                `;
+            });
+            
+            tableHTML += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            modalBody.innerHTML = tableHTML;
+        }
+        
+        // Show modal
+        modal.style.display = 'flex';
+    }
+    
+    function closeLeaseModal() {
+        const modal = document.getElementById('leaseAssetsModal');
+        modal.style.display = 'none';
+    }
+    
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+        const modal = document.getElementById('leaseAssetsModal');
+        if (event.target == modal) {
+            closeLeaseModal();
+        }
+    }
+    
+    async function loadAssetBattery(hospitalName) {
+        try {
+            // Fetch all required data concurrently
+            const [kpisRes, repairRes, leaseRes] = await Promise.all([
+                fetch(`/api/hospitals-dashboard/hospital-kpis/${encodeURIComponent(hospitalName)}`),
+                fetch(`/api/hospitals-dashboard/repair-status/${encodeURIComponent(hospitalName)}`),
+                fetch(`/api/hospitals-dashboard/lease-expiry/${encodeURIComponent(hospitalName)}`)
+            ]);
+            
+            const kpisData = await kpisRes.json();
+            const repairData = await repairRes.json();
+            const leaseData = await leaseRes.json();
+            
+            if (kpisData.success && repairData.success && leaseData.success) {
+                displayAssetBattery(kpisData.kpis, repairData.data, leaseData.data);
+            }
+        } catch (error) {
+            console.error('Error loading asset battery:', error);
+        }
+    }
+    
+    function displayAssetBattery(kpis, repairData, leaseData) {
+        const batteryContainer = document.getElementById('assetBatteryContainer');
+        
+        // Show battery container
+        batteryContainer.style.display = 'block';
+        
+        // Calculate counts
+        const totalAssets = kpis.total_assets;
+        const ownedAssets = Math.round(totalAssets * kpis.owned_assets_percentage / 100);
+        const leasedAssets = Math.round(totalAssets * kpis.leased_assets_percentage / 100);
+        
+        // Get in repair count (In Repair + Pending Repair)
+        const inRepairCount = (repairData.statuses['In Repair'] || 0) + 
+                             (repairData.statuses['Pending Repair'] || 0);
+        
+        // Get PM due count
+        const pmDueCount = leaseData.expiry_30 || 0;  // Assets expiring in 30 days need PM
+        
+        // Calculate percentages for the bar
+        const ownedPct = (ownedAssets / totalAssets * 100).toFixed(1);
+        const leasedPct = (leasedAssets / totalAssets * 100).toFixed(1);
+        const repairPct = (inRepairCount / totalAssets * 100).toFixed(1);
+        const pmPct = (pmDueCount / totalAssets * 100).toFixed(1);
+        
+        // Update battery bar
+        document.getElementById('batteryTotal').textContent = `${totalAssets.toLocaleString()} Total Assets`;
+        
+        // Update segments with smooth animation
+        const batteryOwned = document.getElementById('batteryOwned');
+        const batteryLeased = document.getElementById('batteryLeased');
+        const batteryRepair = document.getElementById('batteryRepair');
+        const batteryPM = document.getElementById('batteryPM');
+        
+        // Set widths
+        batteryOwned.style.width = `${ownedPct}%`;
+        batteryLeased.style.width = `${leasedPct}%`;
+        batteryRepair.style.width = `${repairPct}%`;
+        batteryPM.style.width = `${pmPct}%`;
+        
+        // Update labels (show only if segment is large enough)
+        batteryOwned.querySelector('.battery-label').textContent = ownedPct > 8 ? `${ownedPct}%` : '';
+        batteryLeased.querySelector('.battery-label').textContent = leasedPct > 8 ? `${leasedPct}%` : '';
+        batteryRepair.querySelector('.battery-label').textContent = repairPct > 8 ? `${repairPct}%` : '';
+        batteryPM.querySelector('.battery-label').textContent = pmPct > 8 ? `${pmPct}%` : '';
+        
+        // Update legend
+        document.getElementById('legendOwned').textContent = ownedAssets.toLocaleString();
+        document.getElementById('legendLeased').textContent = leasedAssets.toLocaleString();
+        document.getElementById('legendRepair').textContent = inRepairCount.toLocaleString();
+        document.getElementById('legendPM').textContent = pmDueCount.toLocaleString();
+    }
+</script>
+{% endblock %}
+

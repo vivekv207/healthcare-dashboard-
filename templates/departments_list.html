@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Departments List{% endblock %}
+
+{% block content %}
+<div class="list-container">
+    <div class="list-header">
+        <button class="back-btn" onclick="window.location.href='/executive'">
+            ← Back to Dashboard
+        </button>
+        <h1>Departments</h1>
+    </div>
+
+    <div class="list-content">
+        {% if departments %}
+        <div class="list-stats">
+            <p>Total Departments: <strong>{{ departments|length }}</strong></p>
+        </div>
+        
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Department Name</th>
+                    <th>Asset Count</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dept in departments %}
+                <tr>
+                    <td>{{ dept.DEPARTMENT }}</td>
+                    <td>{{ dept.asset_count }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <p>No department data available</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

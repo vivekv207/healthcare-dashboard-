@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Hospitals List{% endblock %}
+
+{% block content %}
+<div class="list-container">
+    <div class="list-header">
+        <button class="back-btn" onclick="window.location.href='/executive'">
+            ← Back to Dashboard
+        </button>
+        <h1>Hospitals / Facilities</h1>
+    </div>
+
+    <div class="list-content">
+        {% if hospitals %}
+        <div class="list-stats">
+            <p>Total Facilities: <strong>{{ hospitals|length }}</strong></p>
+        </div>
+        
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Facility Name</th>
+                    <th>Asset Count</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for hospital in hospitals %}
+                <tr>
+                    <td>{{ hospital.FACILITY }}</td>
+                    <td>{{ hospital.asset_count }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <p>No hospital data available</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

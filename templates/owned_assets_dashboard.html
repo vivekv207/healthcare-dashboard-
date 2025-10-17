@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Owned Assets Dashboard{% endblock %}
+
+{% block content %}
+<div class="list-container">
+    <div class="list-header">
+        <a href="{{ url_for('executive_dashboard') }}" class="back-btn">← Back to Executive Dashboard</a>
+        <h1>Owned Assets Dashboard</h1>
+    </div>
+
+    <div class="dashboard-main">
+        <!-- KPIs will be added here as you specify -->
+        <div class="empty-state" style="display: flex;">
+            <div class="empty-state-icon">💰</div>
+            <h2>Owned Assets KPIs</h2>
+            <p>This dashboard will display owned asset-specific metrics and charts. KPIs will be added as you specify them.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

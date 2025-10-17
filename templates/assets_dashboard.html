@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}Assets Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="list-header">
+        <a href="{{ url_for('executive_dashboard') }}" class="back-btn">← Back to Executive Dashboard</a>
+        <h1>Assets Dashboard</h1>
+    </div>
+
+    <div class="dashboard-main">
+        <!-- Chart Section -->
+        <div class="chart-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h3>Asset Categories Distribution</h3>
+                    <span class="chart-subtitle" id="categoriesSubtitle">Loading...</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="assetCategoriesChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- PM Due Chart Section -->
+        <div class="chart-grid" id="pmChartSection" style="margin-top: 30px; display: none;">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h3>Assets Due for Preventive Maintenance (PM) by Hospital</h3>
+                    <span class="chart-subtitle" id="pmSubtitle">Loading...</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="pmDueChart"></canvas>
+                </div>
+                <div class="chart-pagination">
+                    <button id="prevBtn" class="pagination-btn" onclick="loadPreviousPage()">
+                        ← Previous
+                    </button>
+                    <span class="pagination-info" id="paginationInfo">Page 1 of 1</span>
+                    <button id="nextBtn" class="pagination-btn" onclick="loadNextPage()">
+                        Next →
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Empty State (shown when no data) -->
+        <div class="empty-state" id="emptyState" style="display: none;">
+            <div class="empty-state-icon">🔧</div>
+            <h2>No Data Available</h2>
+            <p>Please upload an Excel file to view asset metrics and charts.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let assetCategoriesChart = null;
+    let pmDueChart = null;
+    let currentPage = 1;
+    let totalPages = 1;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        loadAssetCategories();
+        loadPMDueData(1);
+    });
+    
+    async function loadAssetCategories() {
+        try {
+            const response = await fetch('/api/hospitals-dashboard/asset-categories');
+            const result = await response.json();
+            
+            if (result.success && result.data.labels && result.data.labels.length > 0) {
+                const subtitle = document.getElementById('categoriesSubtitle');
+                subtitle.textContent = `Total: ${result.data.total_categories} categories`;
+                
+                createPieChart(result.data);
+            } else {
+                showEmptyState();
+            }
+        } catch (error) {
+            console.error('Error loading asset categories:', error);
+            showEmptyState();
+        }
+    }
+    
+    function createPieChart(data) {
+        const ctx = document.getElementById('assetCategoriesChart').getContext('2d');
+        
+        // Destroy existing chart if it exists
+        if (assetCategoriesChart) {
+            assetCategoriesChart.destroy();
+        }
+        
+        // Generate colors for the pie chart
+        const colors = generateColors(data.labels.length);
+        
+        assetCategoriesChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    data: data.values,
+                    backgroundColor: colors,
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            font: {
+                                size: 12
+                            },
+                            padding: 15,
+                            generateLabels: function(chart) {
+                                const data = chart.data;
+                                if (data.labels.length && data.datasets.length) {
+                                    return data.labels.map((label, i) => {
+                                        const value = data.datasets[0].data[i];
+                                        return {
+                                            text: `${label}: ${value}`,
+                                            fillStyle: data.datasets[0].backgroundColor[i],
+                                            hidden: false,
+                                            index: i
+                                        };
+                                    });
+                                }
+                                return [];
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.parsed || 0;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = ((value / total) * 100).toFixed(1);
+                                return `${label}: ${value} (${percentage}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function generateColors(count) {
+        const colors = [
+            '#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
+            '#06b6d4', '#ec4899', '#14b8a6', '#f97316', '#6366f1',
+            '#84cc16', '#f43f5e', '#0ea5e9', '#a855f7', '#22c55e'
+        ];
+        
+        // If we need more colors than we have, generate them
+        while (colors.length < count) {
+            colors.push(`hsl(${Math.random() * 360}, 70%, 60%)`);
+        }
+        
+        return colors.slice(0, count);
+    }
+    
+    function showEmptyState() {
+        document.querySelector('.chart-grid').style.display = 'none';
+        document.getElementById('emptyState').style.display = 'flex';
+    }
+    
+    async function loadPMDueData(page) {
+        try {
+            const response = await fetch(`/api/assets-dashboard/pm-due?page=${page}&per_page=10`);
+            const result = await response.json();
+            
+            if (result.success && result.data.hospitals && result.data.hospitals.length > 0) {
+                const pmSection = document.getElementById('pmChartSection');
+                pmSection.style.display = 'grid';
+                
+                currentPage = result.data.current_page;
+                totalPages = result.data.total_pages;
+                
+                const subtitle = document.getElementById('pmSubtitle');
+                subtitle.textContent = `Showing ${result.data.hospitals.length} of ${result.data.total_hospitals} hospitals`;
+                
+                createPMBarChart(result.data);
+                updatePaginationControls();
+            }
+        } catch (error) {
+            console.error('Error loading PM due data:', error);
+        }
+    }
+    
+    function createPMBarChart(data) {
+        const ctx = document.getElementById('pmDueChart').getContext('2d');
+        
+        // Destroy existing chart if it exists
+        if (pmDueChart) {
+            pmDueChart.destroy();
+        }
+        
+        pmDueChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: data.hospitals,
+                datasets: [{
+                    label: 'Assets Due for PM',
+                    data: data.pm_counts,
+                    backgroundColor: '#f59e0b',
+                    borderColor: '#d97706',
+                    borderWidth: 1,
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `PM Due: ${context.parsed.y} assets`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 10
+                        },
+                        title: {
+                            display: true,
+                            text: 'Number of Assets Due for PM'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            maxRotation: 45,
+                            minRotation: 45
+                        },
+                        title: {
+                            display: true,
+                            text: 'Hospitals'
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    function updatePaginationControls() {
+        const paginationInfo = document.getElementById('paginationInfo');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        
+        paginationInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+        
+        // Disable/enable buttons
+        prevBtn.disabled = currentPage === 1;
+        nextBtn.disabled = currentPage === totalPages;
+        
+        // Update button styling
+        if (prevBtn.disabled) {
+            prevBtn.style.opacity = '0.5';
+            prevBtn.style.cursor = 'not-allowed';
+        } else {
+            prevBtn.style.opacity = '1';
+            prevBtn.style.cursor = 'pointer';
+        }
+        
+        if (nextBtn.disabled) {
+            nextBtn.style.opacity = '0.5';
+            nextBtn.style.cursor = 'not-allowed';
+        } else {
+            nextBtn.style.opacity = '1';
+            nextBtn.style.cursor = 'pointer';
+        }
+    }
+    
+    function loadPreviousPage() {
+        if (currentPage > 1) {
+            loadPMDueData(currentPage - 1);
+        }
+    }
+    
+    function loadNextPage() {
+        if (currentPage < totalPages) {
+            loadPMDueData(currentPage + 1);
+        }
+    }
+</script>
+{% endblock %}
+
