@@ -298,6 +298,27 @@ def get_lease_expiry_data(hospital_name):
             'message': 'No data uploaded yet'
         })
 
+@app.route('/api/hospitals-dashboard/comprehensive-kpis/<hospital_name>')
+def get_comprehensive_hospital_kpis(hospital_name):
+    """API endpoint for comprehensive KPIs for a specific hospital"""
+    if data_processor.data:
+        kpis = data_processor.get_comprehensive_hospital_kpis(hospital_name)
+        if kpis:
+            return jsonify({
+                'success': True,
+                'kpis': kpis
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'Hospital not found'
+            })
+    else:
+        return jsonify({
+            'success': False,
+            'message': 'No data uploaded yet'
+        })
+
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
 

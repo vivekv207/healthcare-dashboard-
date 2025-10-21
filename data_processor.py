@@ -473,9 +473,18 @@ class DataProcessor:
         pm_percentage = random.uniform(0.15, 0.30)
         pm_due_count = int(total_assets * pm_percentage)
         
+        # Calculate total beds (dummy data based on hospital size)
+        # Typical ratio: 3-8 assets per bed for hospitals
+        # Larger hospitals tend to have more assets per bed
+        assets_per_bed_ratio = random.uniform(4.5, 7.5)
+        total_beds = int(total_assets / assets_per_bed_ratio)
+        # Ensure reasonable range (50-1000 beds)
+        total_beds = max(50, min(1000, total_beds))
+        
         return {
             'hospital_name': hospital_name,
             'total_assets': int(total_assets),
+            'total_beds': int(total_beds),
             'owned_assets_percentage': round(owned_percentage, 2),
             'leased_assets_percentage': round(leased_percentage, 2),
             'average_asset_value': round(float(average_asset_value), 2),
@@ -643,6 +652,167 @@ class DataProcessor:
             'labels': [str(x) for x in zone_counts.index.tolist()],
             'values': zone_counts.values.tolist(),
             'total_zones': len(zone_counts)
+        }
+    
+    def get_comprehensive_hospital_kpis(self, hospital_name):
+        """Get comprehensive KPIs for a specific hospital (includes system overview, PM, availability, etc.)"""
+        if not self.data or not self.data.get('raw_data'):
+            return None
+        
+        df = pd.DataFrame(self.data['raw_data'])
+        
+        # Find facility column
+        facility_column = None
+        for col in df.columns:
+            if 'facility' in col.lower() or 'hospital' in col.lower():
+                facility_column = col
+                break
+        
+        if not facility_column:
+            return None
+        
+        # Filter data for this hospital
+        hospital_df = df[df[facility_column].astype(str) == str(hospital_name)].copy()
+        
+        if hospital_df.empty:
+            return None
+        
+        import random
+        random.seed(hash(hospital_name) % (2**32))
+        
+        total_assets = len(hospital_df)
+        
+        # System Overview Metrics
+        total_beds = random.randint(150, 500)  # Dummy beds data
+        assets_per_bed = round(total_assets / total_beds, 2)
+        
+        # Critical category per bed (e.g., Infusion Pumps)
+        critical_assets_count = int(total_assets * random.uniform(0.08, 0.15))
+        critical_per_bed = round(critical_assets_count / total_beds, 3)
+        
+        # RFID Coverage
+        rfid_coverage = round(random.uniform(65, 95), 1)
+        
+        # Actively Tracked Assets (seen in last 30 days)
+        actively_tracked = int(total_assets * random.uniform(0.75, 0.92))
+        actively_tracked_pct = round((actively_tracked / total_assets) * 100, 1)
+        
+        # Scan Freshness
+        scan_24h = int(total_assets * random.uniform(0.60, 0.75))
+        scan_72h = int(total_assets * random.uniform(0.75, 0.88))
+        scan_30d = int(total_assets * random.uniform(0.85, 0.95))
+        
+        scan_24h_pct = round((scan_24h / total_assets) * 100, 1)
+        scan_72h_pct = round((scan_72h / total_assets) * 100, 1)
+        scan_30d_pct = round((scan_30d / total_assets) * 100, 1)
+        
+        # Asset Portfolio - Age Distribution
+        age_3y_or_less = int(total_assets * random.uniform(0.25, 0.40))
+        age_3_7y = int(total_assets * random.uniform(0.35, 0.45))
+        age_over_7y = total_assets - age_3y_or_less - age_3_7y
+        
+        # Availability & Visibility
+        in_repair = int(total_assets * random.uniform(0.03, 0.08))
+        pm_due = int(total_assets * random.uniform(0.05, 0.12))
+        not_seen_30d = int(total_assets * random.uniform(0.05, 0.10))
+        available_now = total_assets - in_repair - pm_due - not_seen_30d
+        
+        not_seen_7d = int(total_assets * random.uniform(0.02, 0.05))
+        not_seen_7d_pct = round((not_seen_7d / total_assets) * 100, 1)
+        not_seen_30d_pct = round((not_seen_30d / total_assets) * 100, 1)
+        
+        # Maintenance / PM Metrics
+        pm_compliance_ytd = round(random.uniform(82, 96), 1)
+        
+        pm_due_30d = int(total_assets * random.uniform(0.04, 0.08))
+        pm_due_60d = int(total_assets * random.uniform(0.06, 0.10))
+        pm_due_90d = int(total_assets * random.uniform(0.08, 0.12))
+        
+        pm_overdue = int(total_assets * random.uniform(0.02, 0.05))
+        pm_critical_overdue = int(pm_overdue * random.uniform(0.20, 0.40))
+        
+        # PM Completion Rate
+        pm_completed = int(pm_due_30d * random.uniform(0.85, 0.98))
+        pm_completion_rate = round((pm_completed / pm_due_30d) * 100, 1) if pm_due_30d > 0 else 100.0
+        
+        # Avg Days Late for PM
+        avg_days_late = round(random.uniform(3, 12), 1)
+        assets_late_pm = int(total_assets * random.uniform(0.03, 0.08))
+        
+        # In-Repair Rate
+        in_repair_rate = round((in_repair / total_assets) * 100, 1)
+        
+        # Repeat Repairs (90 days)
+        repeat_repairs_count = int(in_repair * random.uniform(0.10, 0.25))
+        repeat_repairs_pct = round((repeat_repairs_count / total_assets) * 100, 1)
+        
+        # Lease Expiring
+        lease_expiring_90d = int(total_assets * random.uniform(0.03, 0.07))
+        lease_expiring_6m = int(total_assets * random.uniform(0.08, 0.14))
+        lease_expiring_12m = int(total_assets * random.uniform(0.15, 0.25))
+        lease_expiring_current = int(total_assets * random.uniform(0.01, 0.03))
+        
+        # Under-Utilized Pool
+        under_utilized = int(total_assets * random.uniform(0.05, 0.12))
+        under_utilized_pct = round((under_utilized / total_assets) * 100, 1)
+        
+        return {
+            # System Overview
+            'total_beds': total_beds,
+            'assets_per_bed': assets_per_bed,
+            'critical_assets_count': critical_assets_count,
+            'critical_per_bed': critical_per_bed,
+            'rfid_coverage': rfid_coverage,
+            'actively_tracked': actively_tracked,
+            'actively_tracked_pct': actively_tracked_pct,
+            'scan_24h': scan_24h,
+            'scan_72h': scan_72h,
+            'scan_30d': scan_30d,
+            'scan_24h_pct': scan_24h_pct,
+            'scan_72h_pct': scan_72h_pct,
+            'scan_30d_pct': scan_30d_pct,
+            
+            # Asset Portfolio
+            'age_3y_or_less': age_3y_or_less,
+            'age_3_7y': age_3_7y,
+            'age_over_7y': age_over_7y,
+            
+            # Availability
+            'available_now': available_now,
+            'not_seen_7d': not_seen_7d,
+            'not_seen_30d': not_seen_30d,
+            'not_seen_7d_pct': not_seen_7d_pct,
+            'not_seen_30d_pct': not_seen_30d_pct,
+            
+            # PM Metrics
+            'pm_compliance_ytd': pm_compliance_ytd,
+            'pm_due_30d': pm_due_30d,
+            'pm_due_60d': pm_due_60d,
+            'pm_due_90d': pm_due_90d,
+            'pm_overdue': pm_overdue,
+            'pm_critical_overdue': pm_critical_overdue,
+            'pm_completion_rate': pm_completion_rate,
+            'avg_days_late': avg_days_late,
+            'assets_late_pm': assets_late_pm,
+            
+            # Repair Metrics
+            'in_repair': in_repair,
+            'in_repair_rate': in_repair_rate,
+            'repeat_repairs_count': repeat_repairs_count,
+            'repeat_repairs_pct': repeat_repairs_pct,
+            
+            # Lease Metrics
+            'lease_expiring_current': lease_expiring_current,
+            'lease_expiring_90d': lease_expiring_90d,
+            'lease_expiring_6m': lease_expiring_6m,
+            'lease_expiring_12m': lease_expiring_12m,
+            
+            # Under-Utilized
+            'under_utilized': under_utilized,
+            'under_utilized_pct': under_utilized_pct,
+            
+            # Base metrics
+            'total_assets': total_assets
         }
     
     def get_lease_expiry_data(self, hospital_name):
